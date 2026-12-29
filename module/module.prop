@@ -1,0 +1,6 @@
+id=samsung_governor_switcher
+name=Samsung Governor Switcher
+version=v1.0
+versionCode=17
+author=Jimsterino98
+description=Change the CPU governor on demand. Swaps in edited HyPer configs while not on walt.

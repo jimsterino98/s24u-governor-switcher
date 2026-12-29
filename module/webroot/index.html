@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Governor Switcher</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#15171a;--mut:#666d78;--acc:#2563eb;--line:#e1e4e9;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--fg:#e8eaee;--mut:#98a0ac;--acc:#60a5fa;--line:#2a2f38;--warn:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px 48px;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+h1{font-size:21px;margin:0 0 16px}h2{font-size:13px;color:var(--mut);margin:22px 4px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}small{display:block;color:var(--mut)}
+button{font:inherit;color:inherit;background:none;border:0;width:100%;text-align:left;cursor:pointer}
+button.on{color:var(--acc);font-weight:600}button:disabled{opacity:.5}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.msg{color:var(--warn);padding:12px 16px;margin-bottom:10px}
+.apply{display:block;text-align:center;padding:14px;margin-top:10px;background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+.reset{text-align:center;padding:14px;margin-top:22px;color:var(--warn)}
+</style></head><body>
+<h1>Governor Switcher</h1>
+<div id="msg" class="card msg" hidden></div>
+<h2>Running now</h2><div id="pol" class="card"></div>
+<h2>Choose a governor</h2><div id="gov" class="card"></div>
+<button id="apply" class="card apply" disabled>Choose a governor first</button>
+<h2>Options</h2><label class="card row">Apply again after reboot<input id="atboot" type="checkbox"></label>
+<button id="export" class="card reset">Save report to Download</button>
+<script>
+let busy = false;
+const CTL = '/data/adb/modules/samsung_governor_switcher/ctl.sh';
+let n = 0;
+const sh = args => new Promise((res, rej) => {
+  if (!window.ksu) return rej('Open this page from the KernelSU Next app.');
+  const cb = 'sgs_cb_' + Date.now() + '_' + n++;
+  window[cb] = (code, out, err) => { delete window[cb]; code === 0 ? res(out) : rej(err || out || 'Command failed'); };
+  ksu.exec('sh ' + CTL + ' ' + args, '{}', cb);
+});
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const labelled = (title, sub) => { const d = el('div', title); d.append(el('small', sub)); return d; };
+
+let S, pick = null;
+const nice = g => g === 'default' ? 'Default (original)' : g;
+function draw() {
+  const sel = pick || S.selected;
+  $('gov').replaceChildren(...['default', ...S.governors].map(g => {
+    const on = sel === g;
+    const b = el('button', (on ? '● ' : '○ ') + nice(g) + (S.selected === g ? '  (current)' : ''), 'row' + (on ? ' on' : ''));
+    b.onclick = () => { pick = g; draw(); };
+    return b;
+  }));
+  const changed = pick !== null && pick !== S.selected;
+  $('apply').disabled = busy || !changed;
+  $('apply').textContent = busy ? 'Applying…' : changed ? 'Apply ' + nice(pick) : 'Choose a governor first';
+}
+async function refresh(note) {
+  try { S = JSON.parse(await sh('status')); } catch (e) { return say(String(e)); }
+  say([note, S.notice].filter(Boolean).join(' '));
+  $('atboot').checked = S.atBoot;
+  $('pol').replaceChildren(...S.policies.map(p => {
+    const r = el('div', '', 'row');
+    r.append(el('div', 'CPU ' + p.cpus), el('div', p.gov));
+    return r;
+  }));
+  draw();
+}
+async function act(cmd, note) {
+  try { await sh(cmd); await refresh(note); } catch (e) { say(String(e)); }
+}
+$('apply').onclick = async () => {
+  const g = pick;
+  if (busy || !g || !/^[\w-]+$/.test(g)) return;
+  busy = true; draw();
+  let error = '';
+  try { await sh('set ' + g); pick = null; } catch (e) { error = String(e); }
+  busy = false;
+  await refresh(error);
+};
+$('atboot').onchange = e => act('atboot ' + (e.target.checked ? 1 : 0));
+$('export').onclick = () => act('export', 'Saved Download/governor-report.tar.gz.');
+refresh();
+</script>
+</body></html>
