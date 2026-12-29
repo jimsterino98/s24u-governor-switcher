@@ -12,8 +12,8 @@ One phone, over a short period so far:
 | | |
 |---|---|
 | Device | Galaxy S24 Ultra (SM-S928B) |
-| ROM | BeyondROM 6.2 (EZK1) |
-| Kernel | 6.1.162-android14 "-Wild" |
+| ROM | Oneui
+| Kernel | 6.1.162-android14 |
 | Root | KernelSU Next |
 
 Only `schedutil` has been reported working. The other governors in the list are untested.
@@ -61,6 +61,7 @@ Zip the **contents** of `module/`, so that `module.prop` is at the top level of 
 
 ## Credits
 
-- TODO: add names (original script, edited HyPer configs, testing, XDA post)
+- Claude AI
+- whoever im missing remind me and i'll add you here
 
 The files in `module/files/` are modified Samsung configuration files.
